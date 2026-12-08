@@ -183,6 +183,14 @@ def run_once() -> None:
             due.append(t)
     if changed:
         push_state(day, state, f"{day}: expired {', '.join('#' + s for s in changed)}")
+    if DRY:
+        waiting = sorted((t["scheduled_at"][11:16], t["id"]) for t in q["tweets"]
+                         if t.get("status") == "approved" and str(t["id"]) not in state)
+        log(f"[dry run] decrypted {len(q['tweets'])} tweets; approved and waiting: {waiting}")
+        for t in q["tweets"]:
+            if t.get("status") == "approved":
+                imgs = images_for(t)
+                log(f"[dry run] #{t['id']} images decrypt OK: {[(n, len(d)) for n, d in imgs]}")
 
     if not due:
         return
