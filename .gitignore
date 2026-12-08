@@ -1,0 +1,5 @@
+.enabled
+.synclock
+.synccache.json
+.warned
+__pycache__/

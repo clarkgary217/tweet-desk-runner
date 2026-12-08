@@ -1,0 +1,42 @@
+name: poster
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "loop (normal), once, or dry-run"
+        default: loop
+  schedule:
+    # Watchdog only. The poster restarts itself every ~6 hours; this starts it again if that chain ever breaks.
+    - cron: "*/30 * * * *"
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: poster          # never two posters at once; a queued run waits for the current one to finish
+  cancel-in-progress: false
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - name: Post tweets on time
+        env:
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
+          CLOUD_KEY: ${{ secrets.CLOUD_KEY }}
+        run: |
+          git config user.name "tweet-desk-runner"
+          git config user.email "tweet-desk-runner@users.noreply.github.com"
+          case "${{ github.event.inputs.mode }}" in
+            once)    python3 poster.py --once ;;
+            dry-run) python3 poster.py --once --dry-run ;;
+            *)       python3 poster.py --loop 340 ;;
+          esac
+      - name: Start the next run
+        if: ${{ always() && github.event.inputs.mode != 'once' && github.event.inputs.mode != 'dry-run' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run runner.yml --ref main -f mode=loop
